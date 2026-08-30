@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import { useGetConfigs } from "../apis/config"
 import { useNavigate } from "react-router-dom"
 import { Button } from "@/components/ui/button"
-import { IoAddCircleOutline, IoCheckmark, IoQrCode, IoTrash, IoTrashBin, IoCopy } from "react-icons/io5"
+import { IoAddCircleOutline, IoCheckmark, IoQrCode, IoTrash, IoTrashBin, IoCopy, IoDocumentText } from "react-icons/io5"
 import { QRCodeSVG } from "qrcode.react"
 import {
     Dialog,
@@ -19,10 +19,11 @@ import { Form } from "@/components/ui/form"
 import { useGetUsers } from "../apis/user"
 import { Modal } from "./Modal"
 import { useLanguageStore } from "../store/useLanguageStore"
+import { UserConfigEditor } from "./UserConfigEditor"
 
 const MBPS = 125000
 
-function UserRow({ user, refresh, setQrCodeUser, setPreDeleteUser, formatBytes }) {
+function UserRow({ user, refresh, setQrCodeUser, setConfigUser, setPreDeleteUser, formatBytes }) {
     const { t } = useLanguageStore()
     const { trigger: updateUser, loading: updateLoading } = useUpdateUser({ id: user.id })
     const [isEditingLimit, setIsEditingLimit] = useState(false)
@@ -114,6 +115,7 @@ function UserRow({ user, refresh, setQrCodeUser, setPreDeleteUser, formatBytes }
                 )}
             </div>
             <div className="flex-1 flex justify-end gap-2">
+                <Button size='sm' variant='outline' className='cursor-pointer px-2' title={t('edit_config')} onClick={() => setConfigUser(user)}><IoDocumentText /></Button>
                 <Button size='sm' variant='outline' className='cursor-pointer px-0' onClick={() => setQrCodeUser(user)}><IoQrCode /> <span className='hidden md:block'>{t('connect_code')}</span></Button>
                 <Button size='sm' variant='destructive' className='cursor-pointer px-2' onClick={() => setPreDeleteUser(user)}><IoTrashBin /></Button>
             </div>
@@ -128,6 +130,7 @@ export function UserManageCard() {
     const [open, setOpen] = useState(false)
     const [preDeleteUser, setPreDeleteUser] = useState(null)
     const [qrCodeUser, setQrCodeUser] = useState(null)
+    const [configUser, setConfigUser] = useState(null)
     const { trigger: deleteUser, loading: deleteUsersLoading, error: deleteUsersError } = useDeleteUser({ id: preDeleteUser?.id })
     const { t } = useLanguageStore()
 
@@ -219,6 +222,7 @@ export function UserManageCard() {
                             user={user}
                             refresh={refreshUsers}
                             setQrCodeUser={setQrCodeUser}
+                            setConfigUser={setConfigUser}
                             setPreDeleteUser={setPreDeleteUser}
                             formatBytes={formatBytes}
                         />
@@ -240,6 +244,14 @@ export function UserManageCard() {
                         }}>{t('confirm')} {deleteUsersLoading && <PiSpinner className='animate-spin' />}</Button>
                     </div>
                 }
+            />
+            <Modal
+                title={configUser ? `${t('edit_config')} - ${configUser.username}` : t('edit_config')}
+                description={t('user_config_desc')}
+                open={!!configUser}
+                onOpenChange={() => setConfigUser(null)}
+                className="sm:max-w-5xl"
+                content={configUser && <UserConfigEditor user={configUser} onSaved={() => setConfigUser(null)} />}
             />
             <Modal
                 title={t('connection_config')}

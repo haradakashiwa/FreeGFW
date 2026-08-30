@@ -27,3 +27,31 @@ export function useUpdateUser({ id = '' }) {
         method: 'PUT'
     })
 }
+
+export function useGetUserProfile({ id = '', run = true }) {
+    return useGet({
+        url: `/users/${id}/profile`,
+        run: run && !!id
+    })
+}
+
+export function usePreviewUserProfile({ id = '' }) {
+    return useTrigger({
+        url: `/users/${id}/profile/preview`,
+        method: 'POST'
+    })
+}
+
+export function useUpdateUserProfile({ id = '' }) {
+    return useTrigger({
+        url: `/users/${id}/profile`,
+        method: 'PUT'
+    })
+}
+
+export function useDeleteUserProfile({ id = '' }) {
+    return useTrigger({
+        url: `/users/${id}/profile`,
+        method: 'DELETE'
+    })
+}
