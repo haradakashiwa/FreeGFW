@@ -18,6 +18,104 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+func userProfileResponse(user *models.User, content string) (gin.H, error) {
+	generated, err := services.BuildGeneratedClashConfig(user.UUID)
+	if err != nil {
+		return nil, err
+	}
+	effective, err := services.MergeClashConfig(content, generated)
+	if err != nil {
+		return nil, err
+	}
+	effectiveYAML, err := services.RenderClashConfig(effective)
+	if err != nil {
+		return nil, err
+	}
+	generatedProxies, _ := generated["proxies"].([]map[string]interface{})
+	proxyNames := make([]string, 0, len(generatedProxies))
+	for _, item := range generatedProxies {
+		if name, ok := item["name"].(string); ok {
+			proxyNames = append(proxyNames, name)
+		}
+	}
+	return gin.H{
+		"user":              gin.H{"id": user.ID, "uuid": user.UUID, "username": user.Username},
+		"content":           content,
+		"effective":         string(effectiveYAML),
+		"generated_proxies": proxyNames,
+	}, nil
+}
+
+func GetUserProfile(c *gin.Context) {
+	user, err := services.GetUserClashProfile(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "用户不存在"})
+		return
+	}
+	result, err := userProfileResponse(user, string(user.ClashConfig))
+	if err != nil {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, result)
+}
+
+func PreviewUserProfile(c *gin.Context) {
+	user, err := services.GetUserClashProfile(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "用户不存在"})
+		return
+	}
+	var payload struct {
+		Content string `json:"content"`
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, services.MaxClashConfigBytes+1024)
+	if err := c.ShouldBindJSON(&payload); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	result, err := userProfileResponse(user, payload.Content)
+	if err != nil {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, result)
+}
+
+func UpdateUserProfile(c *gin.Context) {
+	user, err := services.GetUserClashProfile(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "用户不存在"})
+		return
+	}
+	var payload struct {
+		Content string `json:"content"`
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, services.MaxClashConfigBytes+1024)
+	if err := c.ShouldBindJSON(&payload); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	if _, err := userProfileResponse(user, payload.Content); err != nil {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
+		return
+	}
+	if err := services.SaveUserClashProfile(c.Param("id"), payload.Content); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	result, _ := userProfileResponse(user, payload.Content)
+	c.JSON(http.StatusOK, gin.H{"success": true, "profile": result})
+}
+
+func DeleteUserProfile(c *gin.Context) {
+	if err := services.SaveUserClashProfile(c.Param("id"), ""); err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "用户不存在"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"success": true})
+}
+
 func AddUsers(c *gin.Context) {
 	var payload struct {
 		Count      int    `json:"count"`
@@ -150,6 +248,7 @@ func GetSubscribe(c *gin.Context) {
 	ua := strings.ToLower(c.GetHeader("User-Agent"))
 	isBrowser := strings.Contains(ua, "mozilla") &&
 		!strings.Contains(ua, "clash") &&
+		!strings.Contains(ua, "mihomo") &&
 		!strings.Contains(ua, "shadowrocket") &&
 		!strings.Contains(ua, "hiddify") &&
 		!strings.Contains(ua, "stash") &&
@@ -243,7 +342,8 @@ h1 { font-size: 1.5rem; margin-bottom: 2rem; color: #1a1a1a; font-weight: 700; }
 
 	var links []string
 	var clashProxies []map[string]interface{}
-	isClash := strings.Contains(strings.ToLower(c.GetHeader("User-Agent")), "clash")
+	userAgent := strings.ToLower(c.GetHeader("User-Agent"))
+	isClash := strings.Contains(userAgent, "clash") || strings.Contains(userAgent, "mihomo")
 
 	generateLink := func(server map[string]interface{}, ip, titleAlias string) string {
 		if server == nil {
@@ -470,8 +570,18 @@ h1 { font-size: 1.5rem; margin-bottom: 2rem; color: #1a1a1a; font-weight: 700; }
 
 	if isClash {
 		clashConfig := utils.GenClashConfig(clashProxies)
+		var userProfile models.User
+		if database.DB.Where("uuid = ?", uuid).First(&userProfile).Error == nil && len(userProfile.ClashConfig) > 0 {
+			merged, mergeErr := services.MergeClashConfig(string(userProfile.ClashConfig), clashConfig)
+			if mergeErr != nil {
+				c.JSON(http.StatusUnprocessableEntity, gin.H{"error": mergeErr.Error()})
+				return
+			}
+			clashConfig = merged
+		}
 		y, err := yaml.Marshal(clashConfig)
 		if err == nil {
+			c.Header("Content-Type", "text/yaml; charset=utf-8")
 			c.String(http.StatusOK, string(y))
 			return
 		}

@@ -87,10 +87,16 @@ func SetupRouter(staticFS fs.FS) *gin.Engine {
 		api.POST("/configs/reset", controllers.ResetConfig)
 		api.POST("/configs/title", controllers.SetTitle)
 		api.PUT("/configs/update", controllers.UpdateConfig)
+		api.GET("/configs/server", controllers.GetServerConfig)
+		api.PUT("/configs/server", controllers.UpdateServerConfig)
 
 		api.POST("/users", controllers.AddUsers)
 		api.PUT("/users/:id", controllers.UpdateUser)
 		api.GET("/users", controllers.GetUsers)
+		api.GET("/users/:id/profile", controllers.GetUserProfile)
+		api.POST("/users/:id/profile/preview", controllers.PreviewUserProfile)
+		api.PUT("/users/:id/profile", controllers.UpdateUserProfile)
+		api.DELETE("/users/:id/profile", controllers.DeleteUserProfile)
 		api.DELETE("/users/:id", controllers.DeleteUser)
 
 		api.POST("/letsencrypt/init", controllers.InitLetsEncrypt)

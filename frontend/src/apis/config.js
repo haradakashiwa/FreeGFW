@@ -33,3 +33,11 @@ export function useUpdateConfigs() {
         method: 'PUT'
     });
 }
+
+export function useGetServerConfig({ run = true } = {}) {
+    return useGet({ url: '/configs/server', run })
+}
+
+export function useUpdateServerConfig() {
+    return useTrigger({ url: '/configs/server', method: 'PUT' })
+}

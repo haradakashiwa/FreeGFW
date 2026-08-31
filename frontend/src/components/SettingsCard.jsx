@@ -6,6 +6,7 @@ import { PiSpinner } from "react-icons/pi"
 import { IoSave, IoChevronForward } from "react-icons/io5"
 import { useNavigate } from "react-router-dom"
 import { useLanguageStore } from "../store/useLanguageStore"
+import { ServerConfigEditor } from "./ServerConfigEditor"
 
 export function SettingsCard() {
     const { data: config, refresh } = useGetConfigs()
@@ -80,6 +81,11 @@ export function SettingsCard() {
                         {updating ? <PiSpinner className="animate-spin" /> : <IoSave />} {t('save')}
                     </Button>
                 </div>
+            </div>
+
+            <div className="border-t pt-4">
+                <h3 className="font-medium text-sm text-gray-500 mb-2">{t('server_config')}</h3>
+                <ServerConfigEditor />
             </div>
 
             <div className="border-t pt-4">
